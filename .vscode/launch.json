@@ -1,0 +1,157 @@
+{
+  "version": "0.2.0",
+  // Three debug configs, one per input shape, because the three take DIFFERENT
+  // code paths inside transformers:
+  //   one image    -> Qwen2VLImageProcessor      -> get_image_features
+  //   many images  -> same, but N grid rows and N placeholder runs
+  //   video        -> Qwen3VLVideoProcessor      -> get_video_features
+  //                   (which just calls get_image_features) + <N.N seconds> text
+  //
+  // All set justMyCode:true except config 2 (only your own code is debugged) and
+  // stopOnEntry:true (pauses on the first line of vlm.py). Configs 2 and 6
+  // add "rules" that let the debugger step into transformers/models/qwen3_5.
+  "inputs": [
+    {
+      "id": "media",
+      "type": "promptString",
+      "description": "Path to an image or a video"
+    },
+    {
+      "id": "prompt",
+      "type": "promptString",
+      "description": "What do you want to know about it?",
+      "default": "Describe what you see in detail."
+    }
+  ],
+  "configurations": [
+    {
+      "name": "1 · ONE IMAGE — image path",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/vlm.py",
+      "args": [
+        "${workspaceFolder}/../vlm/frames_hi/t224_screen.jpg",
+        "-n", "64"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      "name": "2 · SINGLE IMAGES — single-image path",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/vlm.py",
+      "args": [
+        "${workspaceFolder}/data/frames/f_044.jpg",
+        "-n", "640",
+        "-p", "describe the road and traffic condition, what you should pay attention when you are the driver"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": false,
+      "rules": [
+        // first match wins: Qwen3.5 model files IN, every other library OUT
+        { "path": "${workspaceFolder}/.venv/lib/python3.12/site-packages/transformers/models/qwen3_5/**", "include": true },
+        { "path": "${workspaceFolder}/.venv/lib/python3.12/site-packages/transformers/generation/utils.py", "include": true },
+        { "path": "${workspaceFolder}/.venv/**", "include": false },
+        { "path": "${userHome}/.local/share/uv/**", "include": false }
+      ],
+      "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      "name": "2 · MANY IMAGES — multi-image path",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/vlm.py",
+      "args": [
+        "${workspaceFolder}/data/frames/f_009.jpg",
+        "${workspaceFolder}/data/frames/f_025.jpg",
+        "${workspaceFolder}/data/frames/f_053.jpg",
+        "-n", "64",
+        "-p", "These are three frames in order. What changed between them?"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": false,
+      "rules": [
+        // first match wins: Qwen3.5 model files IN, every other library OUT
+        { "path": "${workspaceFolder}/.venv/lib/python3.12/site-packages/transformers/models/qwen3_5/**", "include": true },
+        { "path": "${workspaceFolder}/.venv/lib/python3.12/site-packages/transformers/generation/utils.py", "include": true },
+        { "path": "${workspaceFolder}/.venv/**", "include": false },
+        { "path": "${userHome}/.local/share/uv/**", "include": false }
+      ],
+      "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      "name": "3 · VIDEO — video path + timestamps",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/vlm.py",
+      "args": [
+        "${workspaceFolder}/data/li6.mp4",
+        "--frames", "80",
+        "-n", "640",
+        "-p", "What happens in this video, and roughly when?"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      // Step into the Qwen3.5 model files ONLY. justMyCode:true skips all
+      // library code, and the rule below re-includes just
+      // transformers/models/qwen3_5 (modeling_qwen3_5.py etc.) BY PATH -- a
+      // {"module": ...} rule is silently ignored by debugpy 2026.6. F11 on
+      // model.generate(...) in vlm.py lands in qwen3_5 code (first the rope /
+      // position-id helpers); for the model itself, breakpoint
+      // modeling_qwen3_5.py:1914 (outputs = self.model(...)) and press F5.
+      // -n 4 keeps the decode loop short.
+      "name": "6 · STEP INTO Qwen3.5 model — prefill + decode",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/vlm.py",
+      "args": [
+        "${workspaceFolder}/../vlm/frames_hi/t224_screen.jpg",
+        "-n", "4"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "rules": [
+        // first match wins: Qwen3.5 model files IN, every other library OUT
+        { "path": "${workspaceFolder}/.venv/lib/python3.12/site-packages/transformers/models/qwen3_5/**", "include": true },
+        { "path": "${workspaceFolder}/.venv/lib/python3.12/site-packages/transformers/generation/utils.py", "include": true },
+        { "path": "${workspaceFolder}/.venv/**", "include": false },
+        { "path": "${userHome}/.local/share/uv/**", "include": false }
+      ],
+      "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      // Any file you like. Works regardless of what the editor has focused.
+      "name": "5 · ASK about any file…",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/vlm.py",
+      "args": ["${input:media}", "-p", "${input:prompt}"],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    }
+  ]
+}

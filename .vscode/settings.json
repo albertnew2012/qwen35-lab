@@ -1,0 +1,14 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "python.terminal.activateEnvironment": true,
+  "debugpy.debugJustMyCode": false,
+  "files.exclude": {
+    "Qwen3.5-4B/*.safetensors": true,
+    "frames_cache": false
+  },
+  "search.exclude": {
+    "Qwen3.5-4B": true,
+    ".venv": false,
+    "frames_cache": true
+  }
+}

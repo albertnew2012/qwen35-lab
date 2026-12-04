@@ -1,0 +1,25 @@
+# Python environment (rebuild it, don't commit it)
+.venv/
+__pycache__/
+*.pyc
+
+# Model weights -- download from Hugging Face instead
+Qwen3.5-4B/
+*.safetensors
+*.bin
+*.pt
+*.pth
+
+# Datasets and media (size limits + redistribution rights)
+data/
+frames_cache/
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.npz
+
+# Logs and scratch files (download.log contains local paths)
+download.log
+*.log
+embeddings
