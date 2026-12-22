@@ -1,0 +1,14 @@
+# Rebuild .venv:
+#   uv venv --python 3.12.14 .venv
+#   uv pip install --python .venv -r requirements.txt --torch-backend cu128
+#
+# transformers is pinned because WALKTHROUGH.md and THW_POSITIONS.md cite line
+# numbers in the installed tree; they drift on any upgrade.
+torch==2.11.0
+torchvision
+transformers==5.25.1
+accelerate
+av==19.0.2          # PyAV; bundles libdav1d, needed for AV1 (li6.mp4)
+pillow
+numpy
+kernels             # only used when USE_HUB_KERNELS=YES (see README)

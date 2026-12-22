@@ -18,7 +18,14 @@ same 3:1 linear/full attention ratio, same vision tower design. The 27B is this
 model with 64 layers instead of 32. Ollama even reports your `qwen3.8:latest`
 as `architecture: qwen35`, so this *is* the code path you are already running.
 
-## Setup (already done)
+## Setup
+
+```bash
+uv venv --python 3.12.14 .venv
+uv pip install --python .venv -r requirements.txt --torch-backend cu128
+```
+
+The model weights are not in git; put `Qwen3.5-4B/` next to `vlm.py` (or pass `--model`).
 
 | | |
 |---|---|
@@ -54,10 +61,10 @@ from the extension. Pass one video, or any number of images — not both.
 | Flag | Default | Effect |
 |---|---|---|
 | `-p`, `--prompt` | "Describe what you see in detail." | the question |
-| `-n`, `--max-new-tokens` | 512 | answer length cap |
+| `-n`, `--max-new-tokens` | 512 (4096 with `--think`) | generated-token cap; reasoning counts against it |
 | `--frames` | 16 | frames sampled across a video; doubles tokens |
 | `--max-pixels` | 4,194,304 | total pixel budget — the main lever on speed and VRAM |
-| `--think` | off | reason in a `<think>` block first; slower, usually better |
+| `--think` | off | reason in a `<think>` block first, printed to stderr; slower, usually better |
 | `-q`, `--quiet` | off | suppress progress, print only the answer |
 | `--cpu` | off | no GPU (slow) |
 | `--no-cache` | off | re-decode instead of reusing `frames_cache/` |

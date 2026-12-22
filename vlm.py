@@ -107,7 +107,9 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+", type=Path, help="image file(s), or one video")
     ap.add_argument("-p", "--prompt", default="Describe what you see in detail.")
-    ap.add_argument("-n", "--max-new-tokens", type=int, default=512)
+    ap.add_argument("-n", "--max-new-tokens", type=int, default=None,
+                    help="generated-token cap; with --think the reasoning counts too "
+                         "(default 512, or 4096 with --think)")
     ap.add_argument("--frames", type=int, default=16,
                     help="frames sampled across a video (default 16; ignored for images)")
     ap.add_argument("--max-pixels", type=int, default=4_194_304,
@@ -120,6 +122,8 @@ def main():
     ap.add_argument("--no-cache", action="store_true", help="re-decode instead of using frames_cache/")
     ap.add_argument("-q", "--quiet", action="store_true", help="print only the answer")
     args = ap.parse_args()
+    if args.max_new_tokens is None:
+        args.max_new_tokens = 4096 if args.think else 512
 
     for p in args.paths:
         if not p.exists():
@@ -195,7 +199,19 @@ def main():
     t0 = time.time()
     out_ids = model.generate(**inputs, max_new_tokens=args.max_new_tokens, do_sample=False)
     new_ids = out_ids[0, n_in:]
-    print(processor.tokenizer.decode(new_ids, skip_special_tokens=True))
+    answer_ids = new_ids
+    if args.think:
+        # The prompt ends in "<think>\n", so the output is "reasoning</think>answer".
+        # </think> is an added but NOT special token, so skip_special_tokens keeps
+        # it; split on its id. Reasoning goes to stderr, so -q > file stays clean.
+        end = (new_ids == processor.tokenizer.convert_tokens_to_ids("</think>")).nonzero()
+        cut = end[0, 0].item() if len(end) else len(new_ids)
+        thought = processor.tokenizer.decode(new_ids[:cut], skip_special_tokens=True).strip()
+        note(f"  --- thinking ({cut} tokens) ---\n{thought}\n  --- answer ---")
+        if not len(end):
+            note(f"  ran out of tokens mid-thought; raise -n (now {args.max_new_tokens})")
+        answer_ids = new_ids[cut + 1:]
+    print(processor.tokenizer.decode(answer_ids, skip_special_tokens=True).strip())
 
     n_out = new_ids.shape[0]
     dt = time.time() - t0

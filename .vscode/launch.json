@@ -21,6 +21,18 @@
       "type": "promptString",
       "description": "What do you want to know about it?",
       "default": "Describe what you see in detail."
+    },
+    {
+      "id": "probeTests",
+      "type": "promptString",
+      "description": "Probe tests to run (1 original, 2 red car, 3 one lane line, 4 all lane mentions)",
+      "default": "1 2 3 4"
+    },
+    {
+      "id": "probeParts",
+      "type": "promptString",
+      "description": "Parts to run (A image swap, B attention share)",
+      "default": "A B"
     }
   ],
   "configurations": [
@@ -41,13 +53,17 @@
       "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
     },
     {
+      // --think: the prompt ends in an open <think> block, so the model reasons
+      // first. vlm.py splits the output at </think>: reasoning to stderr, answer
+      // to stdout. The reasoning counts against -n, hence 4096 instead of 640.
       "name": "2 · SINGLE IMAGES — single-image path",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/vlm.py",
       "args": [
         "${workspaceFolder}/data/frames/f_044.jpg",
-        "-n", "640",
+        "-n", "4096",
+        "--think",
         "-p", "describe the road and traffic condition, what you should pay attention when you are the driver"
       ],
       "python": "${workspaceFolder}/.venv/bin/python",
@@ -151,6 +167,42 @@
       "cwd": "${workspaceFolder}",
       "justMyCode": true,
       "stopOnEntry": true,
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      // Is the answer written from the thinking notes? Feeds config 2's notes
+      // (tmp/think_stderr.txt), edited per test, back in before </think> and
+      // regenerates only the answer. Asks which tests to run; about 10 s each.
+      "name": "07 - PROBE - edit the thinking notes, regenerate the answer",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/probes/probe_notes.py",
+      "args": ["${input:probeTests}"],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "stopOnEntry": true,
+      "presentation": { "group": "07-probe", "order": 1 },
+      "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
+    },
+    {
+      // Does the answer still use the image once the notes exist? Keeps config
+      // 2's notes fixed. A: swaps the image (original / gray / f_009) and diffs
+      // the answers. B: one eager forward pass with output_attentions, then the
+      // share of each answer token's attention on image / notes / answer /
+      // question, per full-attention layer. About 25 s for both.
+      "name": "08 - PROBE - image swap and attention share",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/probes/probe_image.py",
+      "args": ["${input:probeParts}"],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "stopOnEntry": true,
+      "presentation": { "group": "08-probe", "order": 1 },
       "env": { "USE_HUB_KERNELS": "NO", "HF_HUB_DISABLE_PROGRESS_BARS": "1" }
     }
   ]
